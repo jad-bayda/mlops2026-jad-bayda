@@ -1,6 +1,8 @@
 """Stage 1 - preprocess: clean the raw listings."""
 
 import pandas as pd
+from sklearn.base import BaseEstimator, TransformerMixin
+
 from .base import Stage
 
 # Every spelling (after normalize_text) -> one official value
@@ -109,3 +111,27 @@ class PreprocessStage(Stage):
         summary = {"rows_in": len(raw), "rows_out": len(df)}
         self.log(f"{summary} -> {self.output_path}")
         return summary
+    # All raw input columns (without the target). The API may receive a listing
+# with some of them missing: we add them as empty so nothing crashes.
+INPUT_COLUMNS = [
+    "row_id", "listing_key", "room", "pos_x", "pos_y", "guests", "host_start",
+    "amenities", "bath_desc", "area_code", "rating", "property", "bedrooms",
+    "beds", "reviews_total", "reviews_last_year", "first_review", "last_review",
+    "min_nights", "max_nights", "avail_30", "avail_365", "host_superhost",
+    "host_response", "host_listings", "instant_book", "rating_location",
+    "rating_value", "rating_clean",
+]
+
+
+class RowCleaner(BaseEstimator, TransformerMixin):
+    """clean_rows() as a scikit-learn step, so it can live inside the model."""
+
+    def fit(self, X, y=None):
+        return self  # nothing to learn
+
+    def transform(self, X):
+        df = pd.DataFrame(X).copy()
+        for col in INPUT_COLUMNS:
+            if col not in df.columns:
+                df[col] = pd.NA
+        return clean_rows(df)
