@@ -1,5 +1,5 @@
 """Stage 3 - train: fit a model family, log it to MLflow, register it."""
-
+import os
 import subprocess
 
 import mlflow
@@ -18,6 +18,8 @@ from .models import get_family
 
 def git_commit() -> str:
     """The commit of the code that trained the model (for MLflow)."""
+    if os.getenv("GIT_COMMIT", "unknown") != "unknown":
+        return os.environ["GIT_COMMIT"]  # inside Docker: set at build time
     try:
         return subprocess.check_output(
             ["git", "rev-parse", "HEAD"], text=True, stderr=subprocess.DEVNULL
