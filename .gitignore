@@ -5,3 +5,4 @@ mlflow.db
 mlruns/
 .venv/
 __pycache__/
+.env 

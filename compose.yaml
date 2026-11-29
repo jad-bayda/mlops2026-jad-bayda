@@ -1,0 +1,109 @@
+# Stack from the Experiment Tracking lab (db, adminer, mlflow) + our services.
+name: rental-pricing
+
+# Shared settings of our three services (jobs, batch, api).
+x-app: &app
+  image: ghcr.io/jad-bayda/mlops2026-jad-bayda:latest   # the image CD pushes
+  build:
+    context: .
+    args:
+      GIT_SHA: ${GIT_SHA:-unknown}
+  environment: &app-env
+    MLFLOW_TRACKING_URI: http://mlflow:5000
+    PREDICTION_LOG: db
+    MONITORING_DB_URL: postgresql+psycopg://${POSTGRES_USER}:${POSTGRES_PASSWORD}@db:5432/monitoring
+    GIT_PYTHON_REFRESH: quiet
+  volumes:
+    # same relative paths as in the repository (WORKDIR is /app)
+    - ./data:/app/data
+    - ./release:/app/release
+    - ./logs:/app/logs
+  depends_on:
+    db:
+      condition: service_healthy
+    mlflow:
+      condition: service_healthy
+  networks:
+    - mlops-net
+
+services:
+  db:
+    image: postgres:18
+    env_file: .env
+    volumes:
+      - postgres-data:/var/lib/postgresql
+    healthcheck:
+      test: [ "CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}" ]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    networks:
+      - mlops-net
+
+  adminer:
+    image: adminer
+    ports:
+      - "8081:8080"
+    depends_on:
+      - db
+    networks:
+      - mlops-net
+
+  mlflow:
+    build: ./mlflow
+    command:
+      - mlflow
+      - server
+      - --host=0.0.0.0
+      - --port=5000
+      - --backend-store-uri=postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB}
+      - --artifacts-destination=/mlflow/artifacts
+      - --allowed-hosts=mlflow:5000,localhost:*,127.0.0.1:*
+    ports:
+      - "5001:5000"
+    volumes:
+      - mlflow-artifacts:/mlflow/artifacts
+    depends_on:
+      db:
+        condition: service_healthy
+    healthcheck:
+      test:
+        - CMD
+        - python
+        - -c
+        - import urllib.request; urllib.request.urlopen('http://localhost:5000/health')
+      interval: 5s
+      timeout: 5s
+      retries: 20
+    networks:
+      - mlops-net
+
+  # Any pipeline job:  docker compose run --rm jobs scripts/<job>.py ...
+  jobs:
+    <<: *app
+    entrypoint: ["python"]
+    profiles: ["jobs"]
+
+  # Batch scoring:  docker compose run --rm batch --input ... --output ... [--model-uri ...]
+  batch:
+    <<: *app
+    entrypoint: ["python", "scripts/batch_score.py"]
+    profiles: ["jobs"]
+
+  # Online service:  docker compose up -d api
+  api:
+    <<: *app
+    command: ["python", "scripts/serve.py"]
+    environment:
+      <<: *app-env
+      MODEL_URI: models:/rental-pricing@champion
+    ports:
+      - "8000:8000"
+
+volumes:
+  postgres-data:
+  mlflow-artifacts:
+
+networks:
+  mlops-net:
+    driver: bridge
