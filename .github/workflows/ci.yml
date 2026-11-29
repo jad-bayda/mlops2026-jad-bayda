@@ -1,0 +1,19 @@
+name: CI
+
+on:
+  pull_request:
+
+jobs:
+  ci:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+      - name: Install dependencies from the lock file
+        run: uv sync --locked
+      - name: Lint
+        run: uv run ruff check .
+      - name: Preprocess the tiny sample
+        run: uv run python scripts/preprocess.py --input tests/data/sample.csv --output /tmp/sample_clean.csv
+      - name: Tests
+        run: uv run pytest -q
