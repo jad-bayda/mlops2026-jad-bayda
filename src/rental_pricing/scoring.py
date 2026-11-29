@@ -4,9 +4,10 @@ import json
 import time
 from pathlib import Path
 
-import mlflow
 import numpy as np
 import pandas as pd
+
+import mlflow
 
 from .base import Stage
 from .config import MODEL_NAME

@@ -4,10 +4,11 @@ Both models are scored on the same holdout (new drop-2 listings). The champion
 alias moves to the challenger only if the challenger's MAE is strictly lower.
 """
 
-import mlflow
 import pandas as pd
 from mlflow.tracking import MlflowClient
 from sklearn.metrics import mean_absolute_error
+
+import mlflow
 
 from .base import Stage
 from .config import EXPERIMENT_NAME, MODEL_NAME, TARGET

@@ -2,13 +2,14 @@
 import os
 import subprocess
 
-import mlflow
 import numpy as np
 import pandas as pd
 from mlflow.models import infer_signature
 from mlflow.tracking import MlflowClient
 from sklearn.metrics import mean_absolute_error
 from sklearn.model_selection import GroupShuffleSplit
+
+import mlflow
 
 from .base import Stage
 from .config import EXPERIMENT_NAME, MODEL_NAME, RANDOM_STATE, TARGET
